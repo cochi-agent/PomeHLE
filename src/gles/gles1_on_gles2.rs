@@ -3975,7 +3975,7 @@ impl GLES1OnGLES2<'_> {
     fn light_index(light: GLenum) -> Option<usize> {
         (es1::LIGHT0..=es1::LIGHT7)
             .contains(&light)
-            .then_some((light - es1::LIGHT0) as usize)
+            .then(|| (light - es1::LIGHT0) as usize)
     }
 
     fn ensure_program(&mut self) -> Option<GLuint> {
