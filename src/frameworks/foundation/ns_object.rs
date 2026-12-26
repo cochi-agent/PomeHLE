@@ -248,6 +248,22 @@ pub const CLASSES: ClassExports = objc_classes! {
     // classes are not refcounted
 }
 
+// Classes are singletons and conform to NSCopying: copying a class
+// object returns the class itself. Games may send copyWithZone: to a
+// class (e.g. as an NSDictionary key) and expect this to work.
++ (id)copyWithZone:(NSZonePtr)_zone {
+    this
+}
++ (id)copy {
+    this
+}
++ (id)mutableCopyWithZone:(NSZonePtr)_zone {
+    this
+}
++ (id)mutableCopy {
+    this
+}
+
 + (bool)instancesRespondToSelector:(SEL)selector {
     env.objc.class_has_method(this, selector)
 }
