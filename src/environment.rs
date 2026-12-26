@@ -521,10 +521,24 @@ impl Environment {
         let is_anthill = bundle
             .bundle_identifier()
             .starts_with("se.imageform.anthill");
+        let is_fish_fury = bundle
+            .bundle_identifier()
+            .starts_with("com.morismichael.killthebirds");
         // We always reset this flag depending on which game is launched.
         mem.zero_memory_on_free =
-            !is_spore && !is_critter_crunch && !is_dead_rising && !is_geometry_dash && !is_anthill;
+            !is_spore
+                && !is_critter_crunch
+                && !is_dead_rising
+                && !is_geometry_dash
+                && !is_anthill
+                && !is_fish_fury;
         mem.preserve_large_freed_memory = is_geometry_dash;
+        if is_fish_fury {
+            // Fish Fury hits a null-page access in scene/selection
+            // transitions, consistent with reading freed memory that
+            // keeps its contents on iOS (same hack as Anthill).
+            log!("Applying game-specific hack for Fish Fury: zeroing memory on alloc instead of free.");
+        }
         if is_geometry_dash {
             // FMOD can stream music from a buffer after the game frees it.
             log!("Applying Geometry Dash memory compatibility for streamed music.");

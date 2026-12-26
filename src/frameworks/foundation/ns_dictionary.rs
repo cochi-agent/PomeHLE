@@ -1048,6 +1048,49 @@ pub const CLASSES: ClassExports = objc_classes! {
     build_description(env, this)
 }
 
+// Compatibility: some games (Fish Fury) load a plist as an immutable
+// NSDictionary and then mutate it in place to save progress, relying on
+// the concrete class being mutable on iOS. Mutate the host object
+// instead of panicking on an unrecognized selector.
+- (())setObject:(id)object
+         forKey:(id)key {
+    if object == nil || key == nil {
+        log!(
+            "Warning: [(NSDictionary*){:?} setObject:{:?} forKey:{:?}] ignoring nil argument",
+            this,
+            object,
+            key
+        );
+        return;
+    }
+    let mut host_obj: DictionaryHostObject = std::mem::take(env.objc.borrow_mut(this));
+    host_obj.insert(env, key, object, /* copy_key: */ true);
+    *env.objc.borrow_mut(this) = host_obj;
+}
+
+- (())removeObjectForKey:(id)key {
+    if key == nil {
+        return;
+    }
+    let mut host_obj: DictionaryHostObject = std::mem::take(env.objc.borrow_mut(this));
+    host_obj.remove(env, key);
+    *env.objc.borrow_mut(this) = host_obj;
+}
+
+- (())removeAllObjects {
+    let mut old_host_obj: DictionaryHostObject = std::mem::take(env.objc.borrow_mut(this));
+    old_host_obj.release(env);
+}
+
+- (())setValue:(id)value
+        forKey:(id)key {
+    if value == nil {
+        msg![env; this removeObjectForKey:key]
+    } else {
+        msg![env; this setObject:value forKey:key]
+    }
+}
+
 @end
 
 // Our private subclass that is the single implementation of

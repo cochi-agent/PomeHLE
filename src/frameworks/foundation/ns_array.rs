@@ -809,6 +809,64 @@ pub const CLASSES: ClassExports = objc_classes! {
     autorelease(env, new)
 }
 
+// Compatibility: games that mutate plist-loaded immutable arrays in
+// place (see _PomeHLE_NSDictionary). Mutate instead of panicking.
+- (())addObject:(id)object {
+    if object == nil {
+        return;
+    }
+    retain(env, object);
+    env.objc.borrow_mut::<ArrayHostObject>(this).array.push(object);
+}
+
+- (())insertObject:(id)object
+           atIndex:(NSUInteger)index {
+    if object == nil {
+        return;
+    }
+    retain(env, object);
+    let array = &mut env.objc.borrow_mut::<ArrayHostObject>(this).array;
+    let index = (index as usize).min(array.len());
+    array.insert(index, object);
+}
+
+- (())removeObjectAtIndex:(NSUInteger)index {
+    let array = &mut env.objc.borrow_mut::<ArrayHostObject>(this).array;
+    if (index as usize) < array.len() {
+        let object = array.remove(index as usize);
+        release(env, object);
+    }
+}
+
+- (())replaceObjectAtIndex:(NSUInteger)index withObject:(id)obj {
+    if obj == nil {
+        return;
+    }
+    retain(env, obj);
+    let array = &mut env.objc.borrow_mut::<ArrayHostObject>(this).array;
+    if (index as usize) < array.len() {
+        let object = std::mem::replace(&mut array[index as usize], obj);
+        release(env, object);
+    } else {
+        release(env, obj);
+    }
+}
+
+- (())removeLastObject {
+    if let Some(object) = env.objc.borrow_mut::<ArrayHostObject>(this).array.pop() {
+        release(env, object);
+    }
+}
+
+- (())removeAllObjects {
+    let host_object: &mut ArrayHostObject = env.objc.borrow_mut(this);
+    let array = std::mem::take(&mut host_object.array);
+    for object in array {
+        release(env, object);
+    }
+    env.objc.borrow_mut::<ArrayHostObject>(this).array = Vec::new()
+}
+
 @end
 
 // Special variant for use by CFArray with NULL callbacks: objects aren't
