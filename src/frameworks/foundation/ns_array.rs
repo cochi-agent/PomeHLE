@@ -703,6 +703,27 @@ pub const CLASSES: ClassExports = objc_classes! {
     this
 }
 
+- (id)initWithArray:(id)array // NSArray*
+          copyItems:(bool)copy_items {
+    let mut objects = Vec::new();
+    let enumerator: id = msg![env; array objectEnumerator];
+    loop {
+        let next: id = msg![env; enumerator nextObject];
+        if next == nil {
+            break;
+        }
+        let object = if copy_items {
+            msg![env; next copy]
+        } else {
+            retain(env, next);
+            next
+        };
+        objects.push(object);
+    }
+    env.objc.borrow_mut::<ArrayHostObject>(this).array = objects;
+    this
+}
+
 - (id)initWithObjects:(id)first_obj, ...args {
     init_with_objects_inner(env, this, first_obj, args);
     this
@@ -849,6 +870,27 @@ pub const CLASSES: ClassExports = objc_classes! {
         }
         objects.push(next);
         retain(env, next);
+    }
+    env.objc.borrow_mut::<ArrayHostObject>(this).array = objects;
+    this
+}
+
+- (id)initWithArray:(id)array // NSArray*
+          copyItems:(bool)copy_items {
+    let mut objects = Vec::new();
+    let enumerator: id = msg![env; array objectEnumerator];
+    loop {
+        let next: id = msg![env; enumerator nextObject];
+        if next == nil {
+            break;
+        }
+        let object = if copy_items {
+            msg![env; next copy]
+        } else {
+            retain(env, next);
+            next
+        };
+        objects.push(object);
     }
     env.objc.borrow_mut::<ArrayHostObject>(this).array = objects;
     this

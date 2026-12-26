@@ -21,8 +21,13 @@ use crate::mem::SafeRead;
 use crate::Environment;
 
 fn parse_tuple(s: &str) -> Result<(f32, f32), ()> {
-    let (a, b) = s.split_once(", ").ok_or(())?;
-    Ok((a.parse().map_err(|_| ())?, b.parse().map_err(|_| ())?))
+    // Apple accepts both "{1, 2}" and "{1,2}"; TexturePacker plists use the
+    // latter (e.g. "{{2,2},{480,320}}"), so whitespace must be optional.
+    let (a, b) = s.split_once(',').ok_or(())?;
+    Ok((
+        a.trim().parse().map_err(|_| ())?,
+        b.trim().parse().map_err(|_| ())?,
+    ))
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -211,7 +216,7 @@ impl std::str::FromStr for CGRect {
             .ok_or(())?
             .strip_suffix("}}")
             .ok_or(())?;
-        let (a, b) = s.split_once("}, {").ok_or(())?;
+        let (a, b) = s.split_once("},{").or_else(|| s.split_once("}, {")).ok_or(())?;
         let (x, y) = parse_tuple(a)?;
         let (width, height) = parse_tuple(b)?;
         Ok(CGRect {
@@ -858,3 +863,39 @@ pub const CONSTANTS: ConstantExports = &[
         HostConstant::Custom(|env| env.mem.alloc_and_write(CGRectNull).cast().cast_const()),
     ),
 ];
+
+#[cfg(test)]
+mod geometry_string_tests {
+    use super::{CGPoint, CGRect, CGSize};
+
+    #[test]
+    fn parses_texturepacker_style_without_spaces() {
+        let rect: CGRect = "{{2,2},{480,320}}".parse().unwrap();
+        assert_eq!(rect.origin, CGPoint { x: 2.0, y: 2.0 });
+        assert_eq!(
+            rect.size,
+            CGSize {
+                width: 480.0,
+                height: 320.0
+            }
+        );
+        let point: CGPoint = "{-6,0}".parse().unwrap();
+        assert_eq!(point, CGPoint { x: -6.0, y: 0.0 });
+        let size: CGSize = "{31,28}".parse().unwrap();
+        assert_eq!(
+            size,
+            CGSize {
+                width: 31.0,
+                height: 28.0
+            }
+        );
+    }
+
+    #[test]
+    fn still_parses_apple_style_with_spaces() {
+        let rect: CGRect = "{{2, 2}, {480, 320}}".parse().unwrap();
+        assert_eq!(rect.size.width, 480.0);
+        let point: CGPoint = "{1, 2}".parse().unwrap();
+        assert_eq!(point.y, 2.0);
+    }
+}
